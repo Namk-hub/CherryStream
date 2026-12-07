@@ -1,0 +1,161 @@
+{% extends "admin/base.html" %}
+{% block title %}Songs &amp; Audio — Admin Studio{% endblock %}
+{% block header_title %}Catalog: Songs &amp; Audio{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <form method="get" action="{{ url_for('admin.songs') }}" class="d-flex flex-wrap gap-2">
+    <input type="text" class="form-control" name="q" value="{{ search }}" placeholder="Search title, album, artist..." style="min-width: 240px;">
+    <div class="form-check align-self-center mx-1">
+      <input class="form-check-input" type="checkbox" id="missingOnly" name="missing" value="1" {% if filter_missing %}checked{% endif %}>
+      <label class="form-check-label small" for="missingOnly">Missing audio only</label>
+    </div>
+    <button type="submit" class="btn btn-admin-outline rounded-pill px-3">Filter</button>
+    {% if search or filter_missing %}
+      <a href="{{ url_for('admin.songs') }}" class="btn btn-outline-secondary rounded-pill px-3">Reset</a>
+    {% endif %}
+  </form>
+  <a href="{{ url_for('admin.add_song') }}" class="btn btn-admin-cherry rounded-pill px-4">
+    <i class="bi bi-plus-circle me-1"></i>Add Song
+  </a>
+</div>
+
+<div id="admin-preview-banner" class="admin-card px-4 py-2 mb-3 d-none align-items-center justify-content-between gap-3">
+  <div class="small fw-semibold text-cherry">
+    <i class="bi bi-soundwave me-1"></i>Previewing: <span id="admin-preview-title"></span>
+  </div>
+  <audio id="admin-preview-audio" controls class="flex-grow-1" style="max-width: 380px; height: 34px;"></audio>
+</div>
+
+<div class="admin-card p-3 p-md-4">
+  {% if songs %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="width: 48px;">#</th>
+            <th>Track</th>
+            <th>Album</th>
+            <th>Artists</th>
+            <th>Genres</th>
+            <th>Time</th>
+            <th>Audio</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for song in songs %}
+            <tr>
+              <td class="fw-semibold text-muted">{{ song.song_id }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-3">
+                  {% if song.cover_exists %}
+                    <img src="{{ url_for('admin.cover_image', entity='song', record_id=song.song_id) }}"
+                         alt="{{ song.title }} cover"
+                         class="rounded-3 object-fit-cover border flex-shrink-0" style="width: 46px; height: 46px;">
+                  {% else %}
+                    <div class="rounded-3 d-flex align-items-center justify-content-center border flex-shrink-0"
+                         style="width: 46px; height: 46px; background-color: #EFE6DE; color: #9A0002;">
+                      <i class="bi bi-music-note-beamed fs-5"></i>
+                    </div>
+                  {% endif %}
+                  <div>
+                    <div class="fw-bold">{{ song.title }}</div>
+                    <small class="text-muted">{{ song.release_date or 'No release date' }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>{{ song.album_name }}</td>
+              <td class="small">{{ song.artists or '—' }}</td>
+              <td>
+                {% if song.genres %}
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for gname in song.genres.split(', ') %}
+                      <span class="badge rounded-pill" style="background-color: rgba(154, 0, 2, 0.1); color: #9A0002;">{{ gname }}</span>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="small text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted" style="font-variant-numeric: tabular-nums;">{{ song.duration|duration }}</td>
+              <td>
+                {% if song.audio_exists %}
+                  <button type="button"
+                          class="btn btn-sm btn-admin-cherry rounded-pill px-3 js-admin-preview"
+                          data-audio-url="{{ url_for('admin.song_audio', song_id=song.song_id) }}"
+                          data-song-title="{{ song.title }}">
+                    <i class="bi bi-play-fill me-1"></i>Play
+                  </button>
+                {% else %}
+                  <span class="badge text-bg-warning rounded-pill">Missing audio</span>
+                {% endif %}
+              </td>
+              <td class="text-end text-nowrap">
+                <a href="{{ url_for('admin.edit_song', song_id=song.song_id) }}" class="btn btn-admin-outline btn-admin-edit me-1">
+                  <i class="bi bi-pencil-square me-1"></i>Edit Song
+                </a>
+                <form method="post" action="{{ url_for('admin.delete_song', song_id=song.song_id) }}" class="d-inline"
+                      onsubmit="return confirm('Delete song \'{{ song.title|e }}\'? This also removes it from playlists and favourites.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-outline-danger rounded-pill px-3" style="font-size: 0.92rem; padding: 0.38rem 0.75rem;" title="Delete Song">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center py-4 text-muted">
+      No songs matched your criteria.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const banner = document.getElementById("admin-preview-banner");
+  const titleEl = document.getElementById("admin-preview-title");
+  const player = document.getElementById("admin-preview-audio");
+  if (!banner || !player) return;
+
+  let activeBtn = null;
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".js-admin-preview");
+    if (!btn) return;
+    const url = btn.dataset.audioUrl;
+    const title = btn.dataset.songTitle || "Track";
+
+    if (activeBtn === btn && !player.paused) {
+      player.pause();
+      btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Play';
+      return;
+    }
+
+    if (activeBtn && activeBtn !== btn) {
+      activeBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Play';
+    }
+    activeBtn = btn;
+    banner.classList.remove("d-none");
+    banner.classList.add("d-flex");
+    titleEl.textContent = title;
+    if (player.src !== new URL(url, window.location.origin).href) {
+      player.src = url;
+    }
+    player.play().then(() => {
+      btn.innerHTML = '<i class="bi bi-pause-fill me-1"></i>Pause';
+    }).catch(() => {});
+  });
+
+  player.addEventListener("ended", () => {
+    if (activeBtn) activeBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Play';
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "client/base.html" %}
+{% block title %}Welcome — CherryStream{% endblock %}
+
+{% block auth_content %}
+<div class="auth-shell">
+  <div class="container" style="max-width: 960px;">
+    <div class="hero-banner p-4 p-md-5 mb-4 text-center text-md-start">
+      <div class="row align-items-center g-4 position-relative" style="z-index: 1;">
+        <div class="col-md-8">
+          <span class="badge rounded-pill mb-2 px-3 py-1" style="background-color: rgba(239, 230, 222, 0.2); color: #EFE6DE;">
+            <i class="bi bi-vinyl-fill me-1"></i>CherryStream Music Platform
+          </span>
+          <h1 class="display-6 fw-bold mb-2">Stream music, build playlists, and manage your catalog.</h1>
+          <p class="mb-0 opacity-75">
+            Listener accounts and Administrator access are kept completely separate with dedicated portals and server-side role checks.
+          </p>
+        </div>
+        <div class="col-md-4 text-center">
+          <div class="d-inline-flex align-items-center justify-content-center rounded-circle border border-light border-opacity-25"
+               style="width: 112px; height: 112px; background: rgba(239, 230, 222, 0.14);">
+            <i class="bi bi-disc-fill display-3"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="card-cream p-4 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-cherry mb-3"
+                 style="width: 48px; height: 48px;">
+              <i class="bi bi-headphones fs-4"></i>
+            </div>
+            <h2 class="h4 fw-bold text-cherry mb-2">Listener App</h2>
+            <p class="text-muted small mb-4">
+              Search and play songs, create and reorder personal playlists, save favourites, and view your listening history.
+            </p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('client.login') }}" class="btn btn-cherry rounded-pill px-4">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Listener Sign In
+            </a>
+            <a href="{{ url_for('client.register') }}" class="btn btn-outline-cherry rounded-pill px-4">
+              <i class="bi bi-person-plus me-1"></i>Register
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card-cream p-4 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-inline-flex align-items-center justify-content-center rounded-3 mb-3"
+                 style="width: 48px; height: 48px; background-color: #231111; color: #EFE6DE;">
+              <i class="bi bi-shield-lock-fill fs-4"></i>
+            </div>
+            <h2 class="h4 fw-bold mb-2">Admin Studio</h2>
+            <p class="text-muted small mb-4">
+              Restricted portal for the seeded administrator account to upload audio &amp; covers, manage catalog metadata, moderate users, and inspect reports &amp; audit logs.
+            </p>
+          </div>
+          <div>
+            <a href="{{ url_for('admin.login') }}" class="btn btn-dark rounded-pill px-4" style="background-color: #231111;">
+              <i class="bi bi-unlock-fill me-1"></i>Admin Studio Sign In
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

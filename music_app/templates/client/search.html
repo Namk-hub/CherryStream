@@ -1,0 +1,119 @@
+{% extends "client/base.html" %}
+{% block title %}Search — CherryStream{% endblock %}
+
+{% block content %}
+<div class="card card-cream p-4 mb-4">
+  <h1 class="h4 fw-bold text-cherry mb-3">Search Catalog</h1>
+  <form method="get" action="{{ url_for('client.search') }}" class="row g-2 mb-3">
+    <div class="col-md-6">
+      <input type="text" class="form-control" name="q" value="{{ q }}"
+             placeholder="Search by song title, artist, album, or genre...">
+    </div>
+    <div class="col-md-4">
+      <select class="form-select" name="genre_id">
+        <option value="">All Genres</option>
+        {% for genre in genres %}
+          <option value="{{ genre.genre_id }}" {% if selected_genre_id == genre.genre_id %}selected{% endif %}>
+            {{ genre.genre_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-cherry rounded-pill">
+        <i class="bi bi-search me-1"></i>Search
+      </button>
+    </div>
+  </form>
+
+  {% if genres %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="small fw-semibold text-muted me-1">Quick genres:</span>
+      <a href="{{ url_for('client.search', q=q) }}"
+         class="genre-chip {% if not selected_genre_id %}active{% endif %}">All</a>
+      {% for genre in genres %}
+        <a href="{{ url_for('client.search', q=q, genre_id=genre.genre_id) }}"
+           class="genre-chip {% if selected_genre_id == genre.genre_id %}active{% endif %}">
+          {{ genre.genre_name }}
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <h2 class="h5 fw-bold text-cherry mb-0">Results</h2>
+  <span class="small text-muted">{{ songs|length }} match(es)</span>
+</div>
+
+{% if songs %}
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+    {% for song in songs %}
+      <div class="col">
+        <div class="search-mini-card" data-song-id="{{ song.song_id }}">
+          <div class="search-mini-art">
+            {% if song.cover_exists %}
+              <img src="{{ url_for('client.cover_image', entity='song', record_id=song.song_id) }}"
+                   alt="{{ song.title }} cover">
+            {% else %}
+              <i class="bi bi-vinyl-fill fs-3 opacity-90"></i>
+            {% endif %}
+            <button type="button"
+                    class="search-mini-play js-play-track"
+                    data-song-id="{{ song.song_id }}"
+                    data-song-title="{{ song.title }}"
+                    data-song-artists="{{ song.artists or 'Unknown Artist' }}"
+                    data-song-album="{{ song.album_name }}"
+                    data-audio-url="{{ url_for('client.stream_song', song_id=song.song_id) }}"
+                    data-audio-exists="{{ '1' if song.audio_exists else '0' }}"
+                    data-cover-url="{{ url_for('client.cover_image', entity='song', record_id=song.song_id) if song.cover_exists else '' }}"
+                    title="{{ 'Play' if song.audio_exists else 'Audio file not uploaded yet' }}">
+              <i class="bi bi-play-fill fs-3"></i>
+            </button>
+          </div>
+
+          <div class="min-w-0 flex-grow-1">
+            <div class="fw-bold text-truncate" title="{{ song.title }}">{{ song.title }}</div>
+            <div class="small text-muted text-truncate" title="{{ song.artists or song.album_name }}">
+              {{ song.artists or 'Unknown Artist' }} &bull; {{ song.album_name }}
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+              <span class="small text-muted me-1" style="font-variant-numeric: tabular-nums;">{{ song.duration|duration }}</span>
+              {% if song.genres %}
+                {% for gname in song.genres.split(', ')[:2] %}
+                  <span class="badge badge-cherry rounded-pill" style="font-size: .7rem;">{{ gname }}</span>
+                {% endfor %}
+              {% endif %}
+              {% if not song.audio_exists %}
+                <span class="badge text-bg-warning" style="font-size: .68rem;">No audio</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="d-flex flex-column gap-1 flex-shrink-0">
+            <button type="button"
+                    class="btn btn-sm rounded-pill {% if song.is_favourite %}btn-cherry{% else %}btn-outline-secondary{% endif %} js-fav-btn"
+                    data-fav-url="{{ url_for('client.toggle_favourite', song_id=song.song_id) }}"
+                    title="Toggle Favourite">
+              <i class="bi {% if song.is_favourite %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
+            </button>
+            <button type="button"
+                    class="btn btn-sm rounded-pill btn-outline-cherry"
+                    data-bs-toggle="modal"
+                    data-bs-target="#addToPlaylistModal"
+                    data-song-id="{{ song.song_id }}"
+                    data-song-title="{{ song.title }}"
+                    title="Add to Playlist">
+              <i class="bi bi-plus-lg"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card card-cream p-5 text-center text-muted">
+    No tracks matched your search.
+  </div>
+{% endif %}
+{% endblock %}

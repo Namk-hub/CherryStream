@@ -1,0 +1,74 @@
+{% extends "client/base.html" %}
+{% block title %}Playlists — CherryStream{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card card-cream p-4">
+      <h1 class="h5 fw-bold text-cherry mb-3">Create Playlist</h1>
+      <form method="post" action="{{ url_for('client.create_playlist') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="playlist_name" class="form-label fw-semibold small">Playlist Name *</label>
+          <input type="text" class="form-control" id="playlist_name" name="playlist_name" maxlength="100" required>
+        </div>
+        <div class="mb-3">
+          <label for="description" class="form-label fw-semibold small">Description</label>
+          <textarea class="form-control" id="description" name="description" rows="2" maxlength="255"></textarea>
+        </div>
+        <div class="mb-3">
+          <label for="cover_file" class="form-label fw-semibold small">Playlist Cover Image (Optional)</label>
+          <input type="file" class="form-control" id="cover_file" name="cover_file"
+                 accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          <div class="form-text">JPG, PNG, WEBP (max {{ config.MAX_IMAGE_UPLOAD_MB }} MB).</div>
+        </div>
+        <button type="submit" class="btn btn-cherry w-100 rounded-pill">
+          <i class="bi bi-plus-circle me-1"></i>Create Playlist
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card card-cream p-4">
+      <h2 class="h5 fw-bold text-cherry mb-3">Your Playlists</h2>
+      {% if playlists %}
+        <div class="row g-3">
+          {% for pl in playlists %}
+            <div class="col-md-6">
+              <div class="playlist-card p-3 h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start gap-3">
+                  <div class="playlist-art overflow-hidden" style="width: 56px; height: 56px;">
+                    {% if pl.cover_exists %}
+                      <img src="{{ url_for('client.cover_image', entity='playlist', record_id=pl.playlist_id) }}"
+                           alt="{{ pl.playlist_name }} cover" class="w-100 h-100 object-fit-cover">
+                    {% else %}
+                      <i class="bi bi-music-note-list fs-4"></i>
+                    {% endif %}
+                  </div>
+                  <div class="min-w-0">
+                    <a href="{{ url_for('client.playlist_detail', playlist_id=pl.playlist_id) }}"
+                       class="h6 fw-bold text-cherry text-decoration-none d-block mb-1 text-truncate">
+                      {{ pl.playlist_name }}
+                    </a>
+                    <p class="small text-muted mb-2">{{ pl.description or 'No description' }}</p>
+                  </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top small">
+                  <span class="text-muted">
+                    {{ pl.song_count }} track(s) &bull; {{ pl.total_duration|duration }}
+                  </span>
+                  <a href="{{ url_for('client.playlist_detail', playlist_id=pl.playlist_id) }}"
+                     class="btn btn-sm btn-outline-cherry rounded-pill px-3">Open</a>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">You have not created any playlists yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,18 +1,26 @@
 """Automated tests for auth, CSRF, role isolation, error mapping, audio uploads, and playlist ordering."""
 
 import io
-import os
 from unittest.mock import MagicMock, patch
 import pymysql
 import pytest
 from werkzeug.datastructures import FileStorage
 from werkzeug.security import generate_password_hash
 
-from app import create_app
-from config import Config
-from db import DatabaseConfigError, format_db_error
-from media import AudioUploadError, audio_file_exists, delete_audio_file, save_uploaded_audio
-from routes.client import _reorder_playlist_positions
+from music_app import create_app
+from music_app.config import Config
+from music_app.db import DatabaseConfigError, format_db_error
+from music_app.media import (
+    AudioUploadError,
+    MediaUploadError,
+    audio_file_exists,
+    cover_file_exists,
+    delete_audio_file,
+    delete_cover_file,
+    save_uploaded_audio,
+    save_uploaded_cover,
+)
+from music_app.routes.client import _reorder_playlist_positions
 
 
 class TestConfig(Config):
@@ -22,8 +30,7 @@ class TestConfig(Config):
 
 @pytest.fixture()
 def app():
-    application = create_app(TestConfig)
-    return application
+    return create_app(TestConfig)
 
 
 @pytest.fixture()
@@ -92,14 +99,14 @@ def test_role_and_status_isolation(client):
         sess["_csrf_token"] = "tok123"
         sess["client_user_id"] = 2
 
-    with patch("auth.query_one", return_value=active_user), \
-         patch("routes.client.query_all", return_value=[]):
+    with patch("music_app.auth.query_one", return_value=active_user), \
+         patch("music_app.routes.client.query_all", return_value=[]):
         assert client.get("/").status_code == 200
         adm_resp = client.get("/admin/")
         assert adm_resp.status_code == 302
         assert "/admin/login" in adm_resp.headers["Location"]
 
-    with patch("auth.query_one", return_value=blocked_user):
+    with patch("music_app.auth.query_one", return_value=blocked_user):
         blk_resp = client.get("/")
         assert blk_resp.status_code == 302
         assert "/login" in blk_resp.headers["Location"]
@@ -109,13 +116,13 @@ def test_role_and_status_isolation(client):
         sess["_csrf_token"] = "tok123"
         sess["admin_user_id"] = 1
 
-    with patch("auth.query_one", return_value=admin_user), \
-         patch("routes.admin.query_one", return_value={
+    with patch("music_app.auth.query_one", return_value=admin_user), \
+         patch("music_app.routes.admin.query_one", return_value={
              "song_count": 0, "album_count": 0, "artist_count": 0,
              "genre_count": 0, "active_users": 0, "blocked_users": 0,
              "playlist_count": 0, "play_count": 0,
          }), \
-         patch("routes.admin.query_all", return_value=[]):
+         patch("music_app.routes.admin.query_all", return_value=[]):
         assert client.get("/admin/").status_code == 200
         cli_resp = client.get("/")
         assert cli_resp.status_code == 302
@@ -161,6 +168,36 @@ def test_audio_upload_validation(app):
         assert not audio_file_exists(rel)
 
 
+def test_cover_image_upload_validation(app):
+    with app.app_context():
+        bad_svg = FileStorage(
+            stream=io.BytesIO(b"<svg></svg>"),
+            filename="evil.svg",
+            content_type="image/svg+xml",
+        )
+        with pytest.raises(MediaUploadError):
+            save_uploaded_cover(bad_svg)
+
+        bad_mp3 = FileStorage(
+            stream=io.BytesIO(b"ID3"),
+            filename="song.mp3",
+            content_type="audio/mpeg",
+        )
+        with pytest.raises(MediaUploadError):
+            save_uploaded_cover(bad_mp3)
+
+        good_png = FileStorage(
+            stream=io.BytesIO(b"\x89PNG\r\n\x1a\nfake"),
+            filename="Cover Art (1).png",
+            content_type="image/png",
+        )
+        rel = save_uploaded_cover(good_png)
+        assert rel.startswith("covers/")
+        assert cover_file_exists(rel)
+        delete_cover_file(rel)
+        assert not cover_file_exists(rel)
+
+
 def test_reorder_two_phase_shift_respects_unique_position():
     cursor = MagicMock()
     cursor.fetchall.return_value = [
@@ -174,7 +211,6 @@ def test_reorder_two_phase_shift_respects_unique_position():
     executed_sqls = [call.args[0] for call in cursor.execute.call_args_list]
     executed_params = [call.args[1] for call in cursor.execute.call_args_list]
 
-    # Expect: SELECT FOR UPDATE, bulk shift with ORDER BY position DESC, then 3 position updates
     assert "FOR UPDATE" in executed_sqls[0]
     assert "ORDER BY position DESC" in executed_sqls[1]
     shift_offset = executed_params[1][0]
@@ -197,8 +233,8 @@ def test_client_missing_audio_returns_404_json(client):
         sess["_csrf_token"] = "tok123"
         sess["client_user_id"] = 2
 
-    with patch("auth.query_one", return_value=active_user), \
-         patch("routes.client.query_one", return_value={
+    with patch("music_app.auth.query_one", return_value=active_user), \
+         patch("music_app.routes.client.query_one", return_value={
              "song_id": 1, "title": "Sunrise", "file_path": "songs/missing_sample.mp3"
          }):
         resp = client.get("/songs/1/audio")
@@ -219,19 +255,17 @@ def test_playlist_ownership_and_stored_procedure(client):
         sess["_csrf_token"] = "tok123"
         sess["client_user_id"] = 2
 
-    # Viewing a playlist not owned by user_a redirects back to /playlists
-    with patch("auth.query_one", return_value=user_a), \
-         patch("routes.client.query_one", return_value=None):
+    with patch("music_app.auth.query_one", return_value=user_a), \
+         patch("music_app.routes.client.query_one", return_value=None):
         resp = client.get("/playlists/999")
         assert resp.status_code == 302
         assert "/playlists" in resp.headers["Location"]
 
-    # Adding a track to an owned playlist invokes CALL add_to_playlist(%s, %s)
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = {"playlist_id": 1, "playlist_name": "Morning"}
     mock_conn = MagicMock()
-    with patch("auth.query_one", return_value=user_a), \
-         patch("routes.client.transaction") as mock_tx:
+    with patch("music_app.auth.query_one", return_value=user_a), \
+         patch("music_app.routes.client.transaction") as mock_tx:
         mock_tx.return_value.__enter__.return_value = (mock_conn, mock_cursor)
         resp = client.post(
             "/playlists/add-track",
@@ -241,12 +275,11 @@ def test_playlist_ownership_and_stored_procedure(client):
         assert resp.status_code == 200
         assert mock_cursor.execute.call_args_list[-1].args == ("CALL add_to_playlist(%s, %s)", (1, 4))
 
-    # Adding a track by new playlist_name creates playlist then calls add_to_playlist
     mock_cursor_new = MagicMock()
     mock_cursor_new.fetchone.return_value = None
     mock_cursor_new.lastrowid = 12
-    with patch("auth.query_one", return_value=user_a), \
-         patch("routes.client.transaction") as mock_tx:
+    with patch("music_app.auth.query_one", return_value=user_a), \
+         patch("music_app.routes.client.transaction") as mock_tx:
         mock_tx.return_value.__enter__.return_value = (mock_conn, mock_cursor_new)
         resp = client.post(
             "/playlists/add-track",
@@ -256,4 +289,3 @@ def test_playlist_ownership_and_stored_procedure(client):
         assert resp.status_code == 200
         assert mock_cursor_new.execute.call_args_list[1].args[1] == ("Chill Mix", 2)
         assert mock_cursor_new.execute.call_args_list[2].args == ("CALL add_to_playlist(%s, %s)", (12, 4))
-

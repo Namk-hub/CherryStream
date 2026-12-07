@@ -1,0 +1,161 @@
+{% extends "client/base.html" %}
+{% block title %}Home — CherryStream{% endblock %}
+
+{% block content %}
+<div class="hero-banner p-4 p-md-5 mb-4">
+  <div class="row align-items-center g-3 position-relative" style="z-index: 1;">
+    <div class="col-lg-8">
+      <span class="badge rounded-pill mb-2 px-3 py-1" style="background-color: rgba(239, 230, 222, 0.2); color: #EFE6DE;">
+        <i class="bi bi-vinyl-fill me-1"></i>CherryStream Edition
+      </span>
+      <h1 class="h2 fw-bold mb-2">Welcome back, {{ current_client.name }}</h1>
+      <p class="mb-0 opacity-75">
+        {{ songs|length }} track(s) in the catalog &bull; {{ sidebar_playlists|length }} personal playlist(s) ready to spin.
+      </p>
+    </div>
+    <div class="col-lg-4 d-flex flex-wrap justify-content-lg-end gap-2">
+      <a href="{{ url_for('client.search') }}" class="btn btn-light text-cherry fw-bold rounded-pill px-3">
+        <i class="bi bi-search me-1"></i>Search Catalog
+      </a>
+      <a href="{{ url_for('client.playlists') }}" class="btn btn-outline-light fw-semibold rounded-pill px-3">
+        <i class="bi bi-plus-circle me-1"></i>New Playlist
+      </a>
+    </div>
+  </div>
+</div>
+
+{% if playlists %}
+  <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 fw-bold text-cherry mb-0">Jump Back In</h2>
+      <a href="{{ url_for('client.playlists') }}" class="small fw-semibold text-cherry text-decoration-none">View all playlists &rarr;</a>
+    </div>
+    <div class="row g-3">
+      {% for pl in playlists %}
+        <div class="col-sm-6 col-xl-3">
+          <a href="{{ url_for('client.playlist_detail', playlist_id=pl.playlist_id) }}" class="text-decoration-none text-reset">
+            <div class="playlist-card p-3 h-100 d-flex align-items-center gap-3">
+              <div class="playlist-art overflow-hidden">
+                {% if pl.cover_exists %}
+                  <img src="{{ url_for('client.cover_image', entity='playlist', record_id=pl.playlist_id) }}"
+                       alt="{{ pl.playlist_name }} cover" class="w-100 h-100 object-fit-cover">
+                {% else %}
+                  <i class="bi bi-music-note-list fs-5"></i>
+                {% endif %}
+              </div>
+              <div class="min-w-0">
+                <div class="fw-bold text-cherry text-truncate">{{ pl.playlist_name }}</div>
+                <div class="small text-muted">{{ pl.song_count }} track(s) &bull; {{ pl.total_duration|duration }}</div>
+              </div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h4 fw-bold text-cherry mb-0">Browse Tracks</h2>
+      <span class="small text-muted"><span id="home-track-count">{{ songs|length }}</span> song(s)</span>
+    </div>
+    <div class="input-group input-group-sm" style="max-width: 340px;">
+      <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-cherry"></i></span>
+      <input type="text" class="form-control border-start-0" id="home-song-filter" placeholder="Filter by song name, artist, album...">
+    </div>
+  </div>
+
+  {% if songs %}
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-xl-5 g-3 g-md-4">
+      {% for song in songs %}
+        <div class="col song-cover-card-col"
+             data-search-text="{{ (song.title ~ ' ' ~ (song.artists or '') ~ ' ' ~ song.album_name ~ ' ' ~ (song.genres or ''))|lower }}">
+          <div class="song-cover-card" data-song-id="{{ song.song_id }}">
+            <div class="song-cover-box mb-2">
+              {% if song.cover_exists %}
+                <img src="{{ url_for('client.cover_image', entity='song', record_id=song.song_id) }}"
+                     alt="{{ song.title }} cover">
+              {% else %}
+                <div class="song-cover-placeholder">
+                  <i class="bi bi-vinyl-fill display-4 opacity-75 mb-1"></i>
+                  <span class="small fw-semibold text-truncate w-100 opacity-75">{{ song.album_name }}</span>
+                </div>
+              {% endif %}
+
+              {% if not song.audio_exists %}
+                <span class="badge text-bg-warning cover-missing-badge">No audio</span>
+              {% endif %}
+
+              <button type="button"
+                      class="btn {% if song.audio_exists %}btn-cherry{% else %}btn-secondary{% endif %} cover-play-btn js-play-track"
+                      data-song-id="{{ song.song_id }}"
+                      data-song-title="{{ song.title }}"
+                      data-song-artists="{{ song.artists or 'Unknown Artist' }}"
+                      data-song-album="{{ song.album_name }}"
+                      data-audio-url="{{ url_for('client.stream_song', song_id=song.song_id) }}"
+                      data-audio-exists="{{ '1' if song.audio_exists else '0' }}"
+                      data-cover-url="{{ url_for('client.cover_image', entity='song', record_id=song.song_id) if song.cover_exists else '' }}"
+                      title="{{ 'Play' if song.audio_exists else 'Audio file not uploaded yet' }}">
+                <i class="bi bi-play-fill fs-4"></i>
+              </button>
+            </div>
+
+            <div class="fw-bold text-truncate" title="{{ song.title }}">{{ song.title }}</div>
+            <div class="small text-muted text-truncate mb-2" title="{{ song.artists or song.album_name }}">
+              {{ song.artists or song.album_name }}
+            </div>
+
+            <div class="mt-auto d-flex justify-content-between align-items-center pt-1">
+              <span class="small text-muted" style="font-variant-numeric: tabular-nums;">{{ song.duration|duration }}</span>
+              <div class="d-flex gap-1">
+                <button type="button"
+                        class="btn btn-sm rounded-pill {% if song.is_favourite %}btn-cherry{% else %}btn-outline-secondary{% endif %} js-fav-btn"
+                        data-fav-url="{{ url_for('client.toggle_favourite', song_id=song.song_id) }}"
+                        title="Toggle Favourite">
+                  <i class="bi {% if song.is_favourite %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-sm rounded-pill btn-outline-cherry"
+                        data-bs-toggle="modal"
+                        data-bs-target="#addToPlaylistModal"
+                        data-song-id="{{ song.song_id }}"
+                        data-song-title="{{ song.title }}"
+                        title="Add to Playlist">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card card-cream p-5 text-center text-muted">
+      No songs are in the catalog yet.
+    </div>
+  {% endif %}
+</div>
+
+{% if recent_history %}
+  <div class="card card-cream p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 fw-bold text-cherry mb-0">Recently Played</h2>
+      <a href="{{ url_for('client.history') }}" class="small fw-semibold text-cherry text-decoration-none">Full history &rarr;</a>
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for item in recent_history %}
+        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge badge-cherry rounded-pill"><i class="bi bi-play-fill"></i></span>
+            <span class="fw-semibold">{{ item.title }}</span>
+            <small class="text-muted">{{ item.album_name }}</small>
+          </div>
+          <small class="text-muted">Listened {{ item.play_duration|duration }} &bull; {{ item.played_at }}</small>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% endblock %}
