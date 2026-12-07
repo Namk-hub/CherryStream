@@ -2,14 +2,14 @@
 {% block title %}Home — CherryStream{% endblock %}
 
 {% block content %}
-<div class="hero-banner p-4 p-md-5 mb-4">
+<div class="hero-banner p-3 p-md-4 mb-4">
   <div class="row align-items-center g-3 position-relative" style="z-index: 1;">
     <div class="col-lg-8">
       <span class="badge rounded-pill mb-2 px-3 py-1" style="background-color: rgba(239, 230, 222, 0.2); color: #EFE6DE;">
         <i class="bi bi-vinyl-fill me-1"></i>CherryStream Edition
       </span>
-      <h1 class="h2 fw-bold mb-2">Welcome back, {{ current_client.name }}</h1>
-      <p class="mb-0 opacity-75">
+      <h1 class="h3 fw-bold mb-1">Welcome back, {{ current_client.name }}</h1>
+      <p class="small mb-0 opacity-75">
         {{ songs|length }} track(s) in the catalog &bull; {{ sidebar_playlists|length }} personal playlist(s) ready to spin.
       </p>
     </div>

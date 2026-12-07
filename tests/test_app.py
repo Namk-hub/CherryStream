@@ -74,6 +74,19 @@ def test_csrf_blocks_missing_token(client):
     assert json_resp.status_code == 400
 
 
+def test_landing_page_and_protected_redirect(client):
+    landing = client.get("/")
+    assert landing.status_code == 200
+    body = landing.get_data(as_text=True)
+    assert "/login" in body
+    assert "/register" in body
+    assert "/admin/login" in body
+
+    protected = client.get("/playlists")
+    assert protected.status_code == 302
+    assert "/login" in protected.headers["Location"]
+
+
 def test_role_and_status_isolation(client):
     active_user = {
         "user_id": 2,
@@ -124,9 +137,12 @@ def test_role_and_status_isolation(client):
          }), \
          patch("music_app.routes.admin.query_all", return_value=[]):
         assert client.get("/admin/").status_code == 200
-        cli_resp = client.get("/")
-        assert cli_resp.status_code == 302
-        assert "/login" in cli_resp.headers["Location"]
+        cli_protected = client.get("/playlists")
+        assert cli_protected.status_code == 302
+        assert "/login" in cli_protected.headers["Location"]
+        cli_landing = client.get("/")
+        assert cli_landing.status_code == 200
+        assert "Listener App" in cli_landing.get_data(as_text=True)
 
 
 def test_audio_upload_validation(app):

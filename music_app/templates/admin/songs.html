@@ -98,7 +98,7 @@
                 <form method="post" action="{{ url_for('admin.delete_song', song_id=song.song_id) }}" class="d-inline"
                       onsubmit="return confirm('Delete song \'{{ song.title|e }}\'? This also removes it from playlists and favourites.');">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="btn btn-outline-danger rounded-pill px-3" style="font-size: 0.92rem; padding: 0.38rem 0.75rem;" title="Delete Song">
+                  <button type="submit" class="btn btn-outline-danger rounded-pill px-2" style="font-size: 0.8rem; padding: 0.28rem 0.6rem;" title="Delete Song">
                     <i class="bi bi-trash"></i>
                   </button>
                 </form>
