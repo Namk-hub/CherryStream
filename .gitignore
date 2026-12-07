@@ -1,6 +1,8 @@
 # Environment & secrets
 .env
 *.env.local
+*_backup.sql
+*_cloud.sql
 
 # Python
 __pycache__/

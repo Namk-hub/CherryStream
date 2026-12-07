@@ -1,6 +1,7 @@
 """Database connection, transaction helpers, and error translation for MariaDB."""
 
 from contextlib import contextmanager
+import ssl
 import pymysql
 from pymysql.cursors import DictCursor
 from music_app.config import Config
@@ -22,17 +23,24 @@ def get_connection():
             f"user '{Config.DB_USER}'."
         )
 
-    return pymysql.connect(
-        host=Config.DB_HOST,
-        port=Config.DB_PORT,
-        user=Config.DB_USER,
-        password=Config.DB_PASSWORD,
-        database=Config.DB_NAME,
-        charset="utf8mb4",
-        cursorclass=DictCursor,
-        autocommit=False,
-        connect_timeout=5,
-    )
+    connect_kwargs = {
+        "host": Config.DB_HOST,
+        "port": Config.DB_PORT,
+        "user": Config.DB_USER,
+        "password": Config.DB_PASSWORD,
+        "database": Config.DB_NAME,
+        "charset": "utf8mb4",
+        "cursorclass": DictCursor,
+        "autocommit": False,
+        "connect_timeout": 30,
+    }
+    if Config.DB_SSL:
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+        connect_kwargs["ssl"] = ssl_ctx
+
+    return pymysql.connect(**connect_kwargs)
 
 
 @contextmanager
@@ -98,9 +106,14 @@ def format_db_error(exc):
             return (
                 f"Database '{Config.DB_NAME}' was not found on {Config.DB_HOST}."
             )
+        if code == 3159:
+            return (
+                "Database requires a secure SSL connection. Set DB_SSL=true in your environment variables."
+            )
+        code_note = f" (code {code})" if code else ""
         return (
-            "Could not connect to the MariaDB server. Ensure MariaDB is running "
-            "and check your .env host/port settings."
+            "Could not connect to the MariaDB/MySQL server"
+            f"{code_note}. Verify DB_HOST, DB_PORT, firewall access, and DB_SSL settings."
         )
 
     if isinstance(exc, pymysql.err.IntegrityError):

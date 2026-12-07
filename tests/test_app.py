@@ -21,6 +21,7 @@ from music_app.media import (
     save_uploaded_cover,
 )
 from music_app.routes.client import _reorder_playlist_positions
+from scripts.prepare_cloud_sql import clean_dump_for_cloud
 
 
 class TestConfig(Config):
@@ -305,3 +306,32 @@ def test_playlist_ownership_and_stored_procedure(client):
         assert resp.status_code == 200
         assert mock_cursor_new.execute.call_args_list[1].args[1] == ("Chill Mix", 2)
         assert mock_cursor_new.execute.call_args_list[2].args == ("CALL add_to_playlist(%s, %s)", (12, 4))
+
+
+def test_clean_dump_for_cloud():
+    raw = """
+    CREATE TABLE playlist (
+      CONSTRAINT `1` FOREIGN KEY (user_id) REFERENCES users (user_id)
+    );
+    /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER trg_playlist_position BEFORE INSERT ON playlist_song
+    FOR EACH ROW BEGIN SET NEW.position = 1; END */;;
+    CREATE DEFINER=`root`@`localhost` PROCEDURE `add_to_playlist`(IN p_playlist INT, IN p_song INT)
+    BEGIN
+      INSERT INTO playlist_song(playlist_id,song_id) VALUES (p_playlist,p_song);
+    END ;;
+    /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
+    CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `playlist_summary` AS SELECT 1;
+    """
+    cleaned = clean_dump_for_cloud(raw)
+    assert "CONSTRAINT `1`" not in cleaned
+    assert "FOREIGN KEY (user_id)" in cleaned
+    assert "DEFINER=" not in cleaned
+    assert "TRIGGER" not in cleaned
+    assert "SQL SECURITY INVOKER" in cleaned
+    assert "COALESCE(MAX(position), 0) + 1" in cleaned
+
+    kept = clean_dump_for_cloud(raw, keep_triggers=True)
+    assert "CONSTRAINT `1`" not in kept
+    assert "DEFINER=" not in kept
+    assert "TRIGGER trg_playlist_position" in kept
+    assert "SQL SECURITY INVOKER" in kept

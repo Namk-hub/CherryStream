@@ -17,6 +17,7 @@ class Config:
     DB_USER = os.getenv("DB_USER", "music_user")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "")
     DB_NAME = os.getenv("DB_NAME", "music_app")
+    DB_SSL = os.getenv("DB_SSL", "false").lower() in ("1", "true", "yes")
 
     # Flask & CSRF settings
     SECRET_KEY = os.getenv("SECRET_KEY", "")
