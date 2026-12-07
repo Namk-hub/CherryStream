@@ -204,3 +204,56 @@ def test_client_missing_audio_returns_404_json(client):
         resp = client.get("/songs/1/audio")
         assert resp.status_code == 404
         assert "not available" in resp.get_json()["error"].lower()
+
+
+def test_playlist_ownership_and_stored_procedure(client):
+    user_a = {
+        "user_id": 2,
+        "name": "Asha",
+        "email": "asha@example.com",
+        "role": "USER",
+        "status": "ACTIVE",
+        "created_at": None,
+    }
+    with client.session_transaction() as sess:
+        sess["_csrf_token"] = "tok123"
+        sess["client_user_id"] = 2
+
+    # Viewing a playlist not owned by user_a redirects back to /playlists
+    with patch("auth.query_one", return_value=user_a), \
+         patch("routes.client.query_one", return_value=None):
+        resp = client.get("/playlists/999")
+        assert resp.status_code == 302
+        assert "/playlists" in resp.headers["Location"]
+
+    # Adding a track to an owned playlist invokes CALL add_to_playlist(%s, %s)
+    mock_cursor = MagicMock()
+    mock_cursor.fetchone.return_value = {"playlist_id": 1, "playlist_name": "Morning"}
+    mock_conn = MagicMock()
+    with patch("auth.query_one", return_value=user_a), \
+         patch("routes.client.transaction") as mock_tx:
+        mock_tx.return_value.__enter__.return_value = (mock_conn, mock_cursor)
+        resp = client.post(
+            "/playlists/add-track",
+            json={"playlist_id": 1, "song_id": 4},
+            headers={"X-CSRFToken": "tok123", "Accept": "application/json"},
+        )
+        assert resp.status_code == 200
+        assert mock_cursor.execute.call_args_list[-1].args == ("CALL add_to_playlist(%s, %s)", (1, 4))
+
+    # Adding a track by new playlist_name creates playlist then calls add_to_playlist
+    mock_cursor_new = MagicMock()
+    mock_cursor_new.fetchone.return_value = None
+    mock_cursor_new.lastrowid = 12
+    with patch("auth.query_one", return_value=user_a), \
+         patch("routes.client.transaction") as mock_tx:
+        mock_tx.return_value.__enter__.return_value = (mock_conn, mock_cursor_new)
+        resp = client.post(
+            "/playlists/add-track",
+            json={"playlist_name": "Chill Mix", "song_id": 4},
+            headers={"X-CSRFToken": "tok123", "Accept": "application/json"},
+        )
+        assert resp.status_code == 200
+        assert mock_cursor_new.execute.call_args_list[1].args[1] == ("Chill Mix", 2)
+        assert mock_cursor_new.execute.call_args_list[2].args == ("CALL add_to_playlist(%s, %s)", (12, 4))
+

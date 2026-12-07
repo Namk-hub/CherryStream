@@ -592,12 +592,16 @@ def playlist_detail(playlist_id):
 
         available_songs = query_all(
             """
-            SELECT s.song_id, s.title, s.duration
+            SELECT s.song_id, s.title, s.duration,
+                   GROUP_CONCAT(DISTINCT ar.artist_name ORDER BY sa.role, ar.artist_name SEPARATOR ', ') AS artists
             FROM song s
+            LEFT JOIN song_artist sa ON sa.song_id = s.song_id
+            LEFT JOIN artist ar ON ar.artist_id = sa.artist_id
             WHERE NOT EXISTS (
                 SELECT 1 FROM playlist_song ps
                 WHERE ps.playlist_id = %s AND ps.song_id = s.song_id
             )
+            GROUP BY s.song_id, s.title, s.duration
             ORDER BY s.title
             """,
             (playlist_id,),
@@ -667,33 +671,76 @@ def add_track_to_playlist():
     user_id = g.current_client["user_id"]
     payload = request.get_json(silent=True) or request.form
     playlist_id = parse_positive_int(payload.get("playlist_id"))
+    playlist_name_input = str(payload.get("playlist_name", "") or "").strip()
     song_id = parse_positive_int(payload.get("song_id"))
 
-    if not playlist_id or not song_id:
-        msg = "Select a valid playlist and song."
+    if not song_id:
+        msg = "Select a valid song."
+        if _wants_json():
+            return jsonify({"error": msg}), 400
+        flash(msg, "danger")
+        return redirect(request.referrer or url_for("client.playlists"))
+
+    if not playlist_id and not playlist_name_input:
+        msg = "Choose an existing playlist or enter a playlist name."
+        if _wants_json():
+            return jsonify({"error": msg}), 400
+        flash(msg, "danger")
+        return redirect(request.referrer or url_for("client.playlists"))
+
+    if playlist_name_input and len(playlist_name_input) > 100:
+        msg = "Playlist name must be 100 characters or fewer."
         if _wants_json():
             return jsonify({"error": msg}), 400
         flash(msg, "danger")
         return redirect(request.referrer or url_for("client.playlists"))
 
     try:
-        owner = query_one(
-            "SELECT playlist_id, playlist_name FROM playlist WHERE playlist_id = %s AND user_id = %s",
-            (playlist_id, user_id),
-        )
-        if not owner:
-            msg = "Playlist not found or access denied."
-            if _wants_json():
-                return jsonify({"error": msg}), 404
-            flash(msg, "danger")
-            return redirect(url_for("client.playlists"))
-
+        target_name = None
         with transaction() as (_, cursor):
+            if playlist_name_input:
+                cursor.execute(
+                    """
+                    SELECT playlist_id, playlist_name
+                    FROM playlist
+                    WHERE user_id = %s AND playlist_name = %s
+                    FOR UPDATE
+                    """,
+                    (user_id, playlist_name_input),
+                )
+                existing_pl = cursor.fetchone()
+                if existing_pl:
+                    playlist_id = existing_pl["playlist_id"]
+                    target_name = existing_pl["playlist_name"]
+                else:
+                    cursor.execute(
+                        """
+                        INSERT INTO playlist (playlist_name, user_id)
+                        VALUES (%s, %s)
+                        """,
+                        (playlist_name_input, user_id),
+                    )
+                    playlist_id = cursor.lastrowid
+                    target_name = playlist_name_input
+            else:
+                cursor.execute(
+                    "SELECT playlist_id, playlist_name FROM playlist WHERE playlist_id = %s AND user_id = %s",
+                    (playlist_id, user_id),
+                )
+                owner = cursor.fetchone()
+                if not owner:
+                    msg = "Playlist not found or access denied."
+                    if _wants_json():
+                        return jsonify({"error": msg}), 404
+                    flash(msg, "danger")
+                    return redirect(url_for("client.playlists"))
+                target_name = owner["playlist_name"]
+
             cursor.execute("CALL add_to_playlist(%s, %s)", (playlist_id, song_id))
 
-        msg = f"Track added to '{owner['playlist_name']}'."
+        msg = f"Track added to '{target_name}'."
         if _wants_json():
-            return jsonify({"ok": True, "message": msg})
+            return jsonify({"ok": True, "message": msg, "playlist_id": playlist_id})
         flash(msg, "success")
     except Exception as exc:
         err_msg = format_db_error(exc)

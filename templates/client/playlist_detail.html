@@ -42,24 +42,39 @@
 </div>
 
 <div class="card card-cream p-4 mb-4">
-  <h2 class="h6 fw-bold text-cherry mb-3">Add Track to Playlist</h2>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h6 fw-bold text-cherry mb-0">Add Track by Name</h2>
+    {% if available_songs %}
+      <div class="input-group input-group-sm" style="max-width: 300px;">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-cherry"></i></span>
+        <input type="text" class="form-control" id="playlist-song-search" placeholder="Search song or artist name...">
+      </div>
+    {% endif %}
+  </div>
   {% if available_songs %}
-    <form method="post" action="{{ url_for('client.add_track_to_playlist') }}" class="row g-2 align-items-center">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="playlist_id" value="{{ playlist.playlist_id }}">
-      <div class="col-md-9">
-        <select class="form-select" name="song_id" required>
-          {% for song in available_songs %}
-            <option value="{{ song.song_id }}">{{ song.title }} ({{ song.duration|duration }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="col-md-3 d-grid">
-        <button type="submit" class="btn btn-cherry">
-          <i class="bi bi-plus-circle me-1"></i>Add Track
-        </button>
-      </div>
-    </form>
+    <div class="list-group" id="available-songs-list" style="max-height: 240px; overflow-y: auto;">
+      {% for song in available_songs %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2 js-available-song"
+             data-search-text="{{ (song.title ~ ' ' ~ (song.artists or ''))|lower }}">
+          <div class="text-truncate">
+            <span class="fw-semibold">{{ song.title }}</span>
+            {% if song.artists %}
+              <small class="text-muted ms-1">&bull; {{ song.artists }}</small>
+            {% endif %}
+            <small class="text-muted ms-2">({{ song.duration|duration }})</small>
+          </div>
+          <form method="post" action="{{ url_for('client.add_track_to_playlist') }}" class="m-0 flex-shrink-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="playlist_id" value="{{ playlist.playlist_id }}">
+            <input type="hidden" name="song_id" value="{{ song.song_id }}">
+            <button type="submit" class="btn btn-sm btn-cherry">
+              <i class="bi bi-plus-circle me-1"></i>Add
+            </button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+    <p id="available-songs-empty" class="small text-muted mt-2 mb-0 d-none">No available songs matched that name.</p>
   {% else %}
     <p class="small text-muted mb-0">All catalog songs are already in this playlist (or no songs exist).</p>
   {% endif %}

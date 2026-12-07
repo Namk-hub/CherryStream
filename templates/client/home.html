@@ -43,9 +43,15 @@
 {% endif %}
 
 <div class="card card-cream p-4 mb-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h5 fw-bold text-cherry mb-0">All Tracks</h2>
-    <span class="small text-muted">{{ songs|length }} song(s)</span>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h5 fw-bold text-cherry mb-0">All Tracks</h2>
+      <span class="small text-muted"><span id="home-track-count">{{ songs|length }}</span> song(s)</span>
+    </div>
+    <div class="input-group input-group-sm" style="max-width: 320px;">
+      <span class="input-group-text bg-white"><i class="bi bi-search text-cherry"></i></span>
+      <input type="text" class="form-control" id="home-song-filter" placeholder="Filter by song name, artist, album...">
+    </div>
   </div>
   {{ render_song_table(songs, "No songs are in the catalog yet.") }}
 </div>

@@ -16,10 +16,10 @@
       <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('client.home') }}">
         <i class="bi bi-vinyl-fill"></i> CherryStream
       </a>
-      <form class="d-none d-md-flex ms-4 flex-grow-1" style="max-width: 420px;" method="get" action="{{ url_for('client.search') }}">
+      <form class="d-flex ms-2 ms-md-4 flex-grow-1" style="max-width: 420px;" method="get" action="{{ url_for('client.search') }}">
         <div class="input-group input-group-sm">
           <input type="text" class="form-control border-0" name="q" value="{{ request.args.get('q', '') }}"
-                 placeholder="Search songs, artists, albums, genres...">
+                 placeholder="Search songs by name, artist, album...">
           <button class="btn btn-light text-cherry fw-semibold" type="submit">
             <i class="bi bi-search"></i>
           </button>
@@ -116,25 +116,33 @@
               <p class="small text-muted mb-3">
                 Song: <strong id="modal-song-title"></strong>
               </p>
-              {% if sidebar_playlists %}
-                <label for="modal-playlist-select" class="form-label fw-semibold small">Choose Playlist</label>
-                <select class="form-select" id="modal-playlist-select" name="playlist_id" required>
+              <div class="mb-3">
+                <label for="modal-playlist-name" class="form-label fw-semibold small">Type Playlist Name (existing or new)</label>
+                <input type="text" class="form-control" id="modal-playlist-name" name="playlist_name"
+                       list="user-playlists-datalist" maxlength="100"
+                       placeholder="Type a playlist name or choose below...">
+                <datalist id="user-playlists-datalist">
                   {% for pl in sidebar_playlists %}
-                    <option value="{{ pl.playlist_id }}">{{ pl.playlist_name }}</option>
+                    <option value="{{ pl.playlist_name }}"></option>
                   {% endfor %}
-                </select>
-              {% else %}
-                <div class="alert alert-info small mb-0">
-                  You don't have any playlists yet.
-                  <a href="{{ url_for('client.playlists') }}" class="text-cherry fw-semibold">Create one first</a>.
+                </datalist>
+                <div class="form-text">If this playlist doesn't exist yet, it will be created automatically.</div>
+              </div>
+              {% if sidebar_playlists %}
+                <div>
+                  <label for="modal-playlist-select" class="form-label fw-semibold small">Or Choose Existing Playlist</label>
+                  <select class="form-select" id="modal-playlist-select" name="playlist_id">
+                    <option value="">-- Select a playlist --</option>
+                    {% for pl in sidebar_playlists %}
+                      <option value="{{ pl.playlist_id }}">{{ pl.playlist_name }}</option>
+                    {% endfor %}
+                  </select>
                 </div>
               {% endif %}
             </div>
             <div class="modal-footer border-0">
               <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-              {% if sidebar_playlists %}
-                <button type="submit" class="btn btn-cherry">Add Track</button>
-              {% endif %}
+              <button type="submit" class="btn btn-cherry">Add Track</button>
             </div>
           </form>
         </div>

@@ -271,11 +271,44 @@
   // Populate Add-to-Playlist modal if present
   const playlistModal = document.getElementById("addToPlaylistModal");
   if (playlistModal) {
+    const plNameInput = document.getElementById("modal-playlist-name");
+    const plSelect = document.getElementById("modal-playlist-select");
+
+    if (plNameInput && plSelect) {
+      plNameInput.addEventListener("input", () => {
+        if (plNameInput.value.trim()) plSelect.value = "";
+      });
+      plSelect.addEventListener("change", () => {
+        if (plSelect.value) plNameInput.value = "";
+      });
+    }
+
     playlistModal.addEventListener("show.bs.modal", (event) => {
       const trigger = event.relatedTarget;
       if (!trigger) return;
       document.getElementById("modal-song-id").value = trigger.dataset.songId;
       document.getElementById("modal-song-title").textContent = trigger.dataset.songTitle;
+      if (plNameInput) plNameInput.value = "";
+      if (plSelect && plSelect.options.length > 1) {
+        plSelect.selectedIndex = 1;
+      }
+    });
+  }
+
+  // Live filter on Client Home track list
+  const homeFilter = document.getElementById("home-song-filter");
+  if (homeFilter) {
+    const countEl = document.getElementById("home-track-count");
+    homeFilter.addEventListener("input", () => {
+      const query = homeFilter.value.trim().toLowerCase();
+      let visible = 0;
+      document.querySelectorAll(".track-row").forEach((row) => {
+        const text = row.textContent.toLowerCase();
+        const show = !query || text.includes(query);
+        row.classList.toggle("d-none", !show);
+        if (show) visible += 1;
+      });
+      if (countEl) countEl.textContent = String(visible);
     });
   }
 })();

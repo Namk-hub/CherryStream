@@ -72,3 +72,22 @@
     saveOrder();
   });
 })();
+
+(() => {
+  const searchInput = document.getElementById("playlist-song-search");
+  if (!searchInput) return;
+  const items = Array.from(document.querySelectorAll(".js-available-song"));
+  const emptyEl = document.getElementById("available-songs-empty");
+
+  searchInput.addEventListener("input", () => {
+    const query = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    items.forEach((item) => {
+      const text = item.dataset.searchText || "";
+      const match = !query || text.includes(query);
+      item.classList.toggle("d-none", !match);
+      if (match) visible += 1;
+    });
+    if (emptyEl) emptyEl.classList.toggle("d-none", visible > 0);
+  });
+})();
