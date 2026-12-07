@@ -222,7 +222,6 @@ def login():
             return render_template("client/login.html", email=email)
 
         session[CLIENT_SESSION_KEY] = user["user_id"]
-        flash(f"Welcome back, {user['name']}!", "success")
         return redirect(url_for("client.home"))
 
     return render_template("client/login.html", email="")

@@ -158,7 +158,6 @@ def login():
             return render_template("admin/login.html", email=email)
 
         session[ADMIN_SESSION_KEY] = user["user_id"]
-        flash(f"Signed in as {user['name']}.", "success")
         return redirect(url_for("admin.dashboard"))
 
     return render_template("admin/login.html", email="")
