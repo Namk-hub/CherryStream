@@ -4,6 +4,7 @@ from pathlib import Path
 import uuid
 from flask import current_app, send_from_directory
 from werkzeug.utils import secure_filename
+from music_app.config import BASE_DIR
 
 
 class MediaUploadError(ValueError):
@@ -18,6 +19,10 @@ def get_upload_root():
     return Path(current_app.config["UPLOAD_FOLDER"]).resolve()
 
 
+def get_sample_media_root():
+    return (BASE_DIR / "sample_media").resolve()
+
+
 def normalize_relative_path(file_path):
     """Return a clean POSIX relative path or None if unsafe/empty."""
     if not file_path:
@@ -29,12 +34,7 @@ def normalize_relative_path(file_path):
     return rel.as_posix()
 
 
-def resolve_media_path(file_path):
-    """Resolve a DB relative path safely inside UPLOAD_FOLDER, or return None if invalid."""
-    rel_posix = normalize_relative_path(file_path)
-    if not rel_posix:
-        return None
-    root = get_upload_root()
+def _resolve_in_root(root, rel_posix):
     candidate = (root / rel_posix).resolve()
     try:
         candidate.relative_to(root)
@@ -43,10 +43,33 @@ def resolve_media_path(file_path):
     return candidate
 
 
+def _find_media_root_and_path(file_path):
+    """Locate an existing media file in UPLOAD_FOLDER first, then sample_media."""
+    rel_posix = normalize_relative_path(file_path)
+    if not rel_posix:
+        return None, None, None
+    for root in (get_upload_root(), get_sample_media_root()):
+        candidate = _resolve_in_root(root, rel_posix)
+        if candidate and candidate.is_file():
+            return root, candidate, rel_posix
+    return None, None, None
+
+
+def resolve_media_path(file_path):
+    """Resolve a DB relative path in UPLOAD_FOLDER or sample_media, or None if invalid/missing."""
+    _, candidate, _ = _find_media_root_and_path(file_path)
+    if candidate:
+        return candidate
+    rel_posix = normalize_relative_path(file_path)
+    if not rel_posix:
+        return None
+    return _resolve_in_root(get_upload_root(), rel_posix)
+
+
 def media_file_exists(file_path):
-    """Return True if the relative file_path exists as a regular file on disk."""
-    candidate = resolve_media_path(file_path)
-    return bool(candidate and candidate.is_file())
+    """Return True if the relative file_path exists in uploads or sample_media."""
+    _, candidate, _ = _find_media_root_and_path(file_path)
+    return bool(candidate)
 
 
 def _save_uploaded_media(
@@ -142,8 +165,11 @@ def save_uploaded_cover(file_storage):
 
 
 def delete_media_file(file_path):
-    """Delete a file on disk if it exists inside UPLOAD_FOLDER."""
-    candidate = resolve_media_path(file_path)
+    """Delete an uploaded file on disk if it exists inside UPLOAD_FOLDER (never deletes sample_media)."""
+    rel_posix = normalize_relative_path(file_path)
+    if not rel_posix:
+        return
+    candidate = _resolve_in_root(get_upload_root(), rel_posix)
     if candidate and candidate.is_file():
         try:
             candidate.unlink()
@@ -152,15 +178,12 @@ def delete_media_file(file_path):
 
 
 def send_media_response(file_path):
-    """Serve an uploaded file with HTTP Range support, or None if missing."""
-    rel_posix = normalize_relative_path(file_path)
-    if not rel_posix:
-        return None
-    candidate = resolve_media_path(rel_posix)
-    if not candidate or not candidate.is_file():
+    """Serve a file from UPLOAD_FOLDER or sample_media with HTTP Range support, or None if missing."""
+    root, candidate, rel_posix = _find_media_root_and_path(file_path)
+    if not root or not candidate or not rel_posix:
         return None
     return send_from_directory(
-        str(get_upload_root()),
+        str(root),
         rel_posix,
         conditional=True,
     )

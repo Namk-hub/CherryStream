@@ -215,6 +215,16 @@ def test_cover_image_upload_validation(app):
         assert not cover_file_exists(rel)
 
 
+def test_sample_media_fallback_and_delete_protection(app, tmp_path):
+    app.config["UPLOAD_FOLDER"] = str(tmp_path)
+    with app.app_context():
+        sample_rel = "songs/629c060da3_danyvin-indie-pop-music-631888.mp3"
+        assert audio_file_exists(sample_rel)
+        # delete_audio_file only deletes from UPLOAD_FOLDER, leaving sample_media intact
+        delete_audio_file(sample_rel)
+        assert audio_file_exists(sample_rel)
+
+
 def test_reorder_two_phase_shift_respects_unique_position():
     cursor = MagicMock()
     cursor.fetchall.return_value = [
