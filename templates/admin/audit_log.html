@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% block title %}Audit Log — Admin Studio{% endblock %}
+{% block header_title %}Trigger Audit Log (<code>audit_log</code>){% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <p class="text-muted mb-0 small">Automatically populated by database triggers on song INSERT, UPDATE, and DELETE.</p>
+  <div class="btn-group btn-group-sm">
+    <a href="{{ url_for('admin.audit_log') }}" class="btn {% if not action_filter %}btn-admin-cherry{% else %}btn-admin-outline{% endif %}">All</a>
+    <a href="{{ url_for('admin.audit_log', action='INSERT') }}" class="btn {% if action_filter == 'INSERT' %}btn-admin-cherry{% else %}btn-admin-outline{% endif %}">INSERT</a>
+    <a href="{{ url_for('admin.audit_log', action='UPDATE') }}" class="btn {% if action_filter == 'UPDATE' %}btn-admin-cherry{% else %}btn-admin-outline{% endif %}">UPDATE</a>
+    <a href="{{ url_for('admin.audit_log', action='DELETE') }}" class="btn {% if action_filter == 'DELETE' %}btn-admin-cherry{% else %}btn-admin-outline{% endif %}">DELETE</a>
+  </div>
+</div>
+
+<div class="admin-card p-3">
+  {% if logs %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Log ID</th>
+            <th>Action</th>
+            <th>Table Name</th>
+            <th>Record ID</th>
+            <th>Logged At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td>#{{ log.log_id }}</td>
+              <td>
+                <span class="badge {% if log.action == 'INSERT' %}text-bg-success{% elif log.action == 'UPDATE' %}text-bg-warning{% else %}text-bg-danger{% endif %}">
+                  {{ log.action }}
+                </span>
+              </td>
+              <td><code>{{ log.table_name }}</code></td>
+              <td>{{ log.record_id }}</td>
+              <td class="small text-muted">{{ log.logged_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted text-center py-4 mb-0">No audit log entries match the selected filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

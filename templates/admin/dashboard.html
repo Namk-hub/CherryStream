@@ -1,0 +1,121 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard — Admin Studio{% endblock %}
+{% block header_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+{% if missing_audio_count > 0 %}
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <strong>{{ missing_audio_count }}</strong> song(s) in the catalog do not have an audio file on disk yet (such as seeded sample songs).
+    </div>
+    <a href="{{ url_for('admin.songs', missing=1) }}" class="btn btn-sm btn-admin-cherry">
+      Review &amp; Upload Audio
+    </a>
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="admin-card p-3 h-100">
+      <div class="text-muted small">Songs</div>
+      <div class="display-6 fw-bold text-cherry">{{ stats.get('song_count', 0) }}</div>
+      <a href="{{ url_for('admin.songs') }}" class="small text-cherry text-decoration-none">Manage songs &rarr;</a>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="admin-card p-3 h-100">
+      <div class="text-muted small">Albums / Artists / Genres</div>
+      <div class="h4 fw-bold text-cherry mt-1">
+        {{ stats.get('album_count', 0) }} / {{ stats.get('artist_count', 0) }} / {{ stats.get('genre_count', 0) }}
+      </div>
+      <div class="small">
+        <a href="{{ url_for('admin.albums') }}" class="text-cherry text-decoration-none me-2">Albums</a>
+        <a href="{{ url_for('admin.artists') }}" class="text-cherry text-decoration-none me-2">Artists</a>
+        <a href="{{ url_for('admin.genres') }}" class="text-cherry text-decoration-none">Genres</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="admin-card p-3 h-100">
+      <div class="text-muted small">Listeners (Active / Blocked)</div>
+      <div class="h3 fw-bold text-cherry mt-1">
+        {{ stats.get('active_users', 0) }} <span class="fs-6 text-muted">/ {{ stats.get('blocked_users', 0) }} blocked</span>
+      </div>
+      <a href="{{ url_for('admin.users') }}" class="small text-cherry text-decoration-none">Manage users &rarr;</a>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="admin-card p-3 h-100">
+      <div class="text-muted small">Playlists &amp; Plays</div>
+      <div class="h3 fw-bold text-cherry mt-1">
+        {{ stats.get('playlist_count', 0) }} <span class="fs-6 text-muted">/ {{ stats.get('play_count', 0) }} plays</span>
+      </div>
+      <a href="{{ url_for('admin.reports') }}" class="small text-cherry text-decoration-none">View reports &rarr;</a>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="admin-card p-4 h-100">
+      <h2 class="h5 fw-bold text-cherry mb-3">Quick Actions</h2>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('admin.add_song') }}" class="btn btn-admin-cherry">
+          <i class="bi bi-cloud-upload me-2"></i>Add New Song &amp; Upload Audio
+        </a>
+        <a href="{{ url_for('admin.add_artist') }}" class="btn btn-admin-outline">
+          <i class="bi bi-person-plus me-2"></i>Add Artist &amp; Social Links
+        </a>
+        <a href="{{ url_for('admin.albums') }}" class="btn btn-admin-outline">
+          <i class="bi bi-disc me-2"></i>Manage Albums
+        </a>
+        <a href="{{ url_for('admin.genres') }}" class="btn btn-admin-outline">
+          <i class="bi bi-tags me-2"></i>Manage Genres
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="admin-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold text-cherry mb-0">Recent Song Audit Activity</h2>
+        <a href="{{ url_for('admin.audit_log') }}" class="small text-cherry text-decoration-none">Full audit log &rarr;</a>
+      </div>
+      {% if recent_logs %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Action</th>
+                <th>Table</th>
+                <th>Record ID</th>
+                <th>Logged At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in recent_logs %}
+                <tr>
+                  <td>#{{ log.log_id }}</td>
+                  <td>
+                    <span class="badge {% if log.action == 'INSERT' %}text-bg-success{% elif log.action == 'UPDATE' %}text-bg-warning{% else %}text-bg-danger{% endif %}">
+                      {{ log.action }}
+                    </span>
+                  </td>
+                  <td><code>{{ log.table_name }}</code></td>
+                  <td>{{ log.record_id }}</td>
+                  <td class="small text-muted">{{ log.logged_at }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No audit entries recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

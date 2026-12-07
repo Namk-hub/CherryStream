@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ 'Add Artist' if mode == 'add' else 'Edit Artist' }} — Admin Studio{% endblock %}
+{% block header_title %}{{ 'Add New Artist' if mode == 'add' else 'Edit Artist #' ~ artist.artist_id }}{% endblock %}
+
+{% block content %}
+<div class="admin-card p-4" style="max-width: 720px;">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-7">
+        <label for="artist_name" class="form-label fw-semibold">Artist Name *</label>
+        <input type="text" class="form-control" id="artist_name" name="artist_name" maxlength="120"
+               value="{{ artist_name }}" required>
+      </div>
+      <div class="col-md-5">
+        <label for="country" class="form-label fw-semibold">Country</label>
+        <input type="text" class="form-control" id="country" name="country" maxlength="60"
+               value="{{ country }}" placeholder="e.g. India, UK, USA">
+      </div>
+    </div>
+
+    <div class="mb-4">
+      <label for="social_links" class="form-label fw-semibold">Social Links (one URL per line)</label>
+      <textarea class="form-control" id="social_links" name="social_links" rows="4"
+                placeholder="https://instagram.com/artist&#10;https://open.spotify.com/artist/...">{{ social_links_text }}</textarea>
+      <div class="form-text">Each non-empty line must start with <code>http://</code> or <code>https://</code>.</div>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-admin-cherry">
+        <i class="bi bi-check-lg me-1"></i>{{ 'Create Artist' if mode == 'add' else 'Save Artist' }}
+      </button>
+      <a href="{{ url_for('admin.artists') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "admin/base.html" %}
+{% block title %}Genres — Admin Studio{% endblock %}
+{% block header_title %}Catalog: Genres{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="admin-card p-4">
+      <h2 class="h5 fw-bold text-cherry mb-3">Add Genre</h2>
+      <form method="post" action="{{ url_for('admin.add_genre') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="genre_name" class="form-label fw-semibold small">Genre Name *</label>
+          <input type="text" class="form-control" id="genre_name" name="genre_name" maxlength="60" required>
+        </div>
+        <button type="submit" class="btn btn-admin-cherry w-100">
+          <i class="bi bi-plus-circle me-1"></i>Add Genre
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="admin-card p-3">
+      {% if genres %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Genre Name</th>
+                <th>Songs</th>
+                <th class="text-end">Delete</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for genre in genres %}
+                <tr>
+                  <td>{{ genre.genre_id }}</td>
+                  <td>
+                    <form method="post" action="{{ url_for('admin.edit_genre', genre_id=genre.genre_id) }}" class="d-flex gap-2">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="text" class="form-control form-control-sm" name="genre_name" value="{{ genre.genre_name }}" maxlength="60" required>
+                      <button type="submit" class="btn btn-sm btn-admin-outline">Save</button>
+                    </form>
+                  </td>
+                  <td><span class="badge text-bg-secondary">{{ genre.song_count }}</span></td>
+                  <td class="text-end">
+                    <form method="post" action="{{ url_for('admin.delete_genre', genre_id=genre.genre_id) }}"
+                          onsubmit="return confirm('Delete genre \'{{ genre.genre_name|e }}\'?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted text-center py-4 mb-0">No genres created yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

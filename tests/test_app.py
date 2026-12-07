@@ -1,0 +1,206 @@
+"""Automated tests for auth, CSRF, role isolation, error mapping, audio uploads, and playlist ordering."""
+
+import io
+import os
+from unittest.mock import MagicMock, patch
+import pymysql
+import pytest
+from werkzeug.datastructures import FileStorage
+from werkzeug.security import generate_password_hash
+
+from app import create_app
+from config import Config
+from db import DatabaseConfigError, format_db_error
+from media import AudioUploadError, audio_file_exists, delete_audio_file, save_uploaded_audio
+from routes.client import _reorder_playlist_positions
+
+
+class TestConfig(Config):
+    TESTING = True
+    SECRET_KEY = Config.SECRET_KEY or "test-secret-key-for-pytest"
+
+
+@pytest.fixture()
+def app():
+    application = create_app(TestConfig)
+    return application
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def test_error_formatting():
+    dup_email = pymysql.err.IntegrityError(1062, "Duplicate entry 'a@b.com' for key 'email'")
+    assert "email" in format_db_error(dup_email).lower()
+
+    dup_genre = pymysql.err.IntegrityError(1062, "Duplicate entry 'Pop' for key 'genre_name'")
+    assert "genre" in format_db_error(dup_genre).lower()
+
+    fk_parent = pymysql.err.IntegrityError(1451, "Cannot delete or update a parent row")
+    assert "reference" in format_db_error(fk_parent).lower()
+
+    fk_child = pymysql.err.IntegrityError(1452, "Cannot add or update a child row")
+    assert "does not exist" in format_db_error(fk_child).lower()
+
+    trigger_err = pymysql.err.DatabaseError(1644, "Admin cannot be demoted or blocked")
+    assert format_db_error(trigger_err) == "Admin cannot be demoted or blocked"
+
+    auth_err = pymysql.err.OperationalError(1045, "Access denied")
+    assert "authentication failed" in format_db_error(auth_err).lower()
+
+    cfg_err = DatabaseConfigError("Please replace DB_PASSWORD")
+    assert "DB_PASSWORD" in format_db_error(cfg_err)
+
+
+def test_csrf_blocks_missing_token(client):
+    resp = client.post("/login", data={"email": "a@example.com", "password": "password123"})
+    assert resp.status_code == 302
+    assert "/login" in resp.headers["Location"]
+
+    json_resp = client.post(
+        "/history/log",
+        json={"song_id": 1},
+        headers={"Accept": "application/json"},
+    )
+    assert json_resp.status_code == 400
+
+
+def test_role_and_status_isolation(client):
+    active_user = {
+        "user_id": 2,
+        "name": "Asha",
+        "email": "asha@example.com",
+        "password_hash": generate_password_hash("password123"),
+        "role": "USER",
+        "status": "ACTIVE",
+        "created_at": None,
+    }
+    blocked_user = dict(active_user, status="BLOCKED")
+    admin_user = {
+        "user_id": 1,
+        "name": "Admin",
+        "email": "admin@musicapp.com",
+        "password_hash": generate_password_hash("adminpass123"),
+        "role": "ADMIN",
+        "status": "ACTIVE",
+        "created_at": None,
+    }
+
+    with client.session_transaction() as sess:
+        sess["_csrf_token"] = "tok123"
+        sess["client_user_id"] = 2
+
+    with patch("auth.query_one", return_value=active_user), \
+         patch("routes.client.query_all", return_value=[]):
+        assert client.get("/").status_code == 200
+        adm_resp = client.get("/admin/")
+        assert adm_resp.status_code == 302
+        assert "/admin/login" in adm_resp.headers["Location"]
+
+    with patch("auth.query_one", return_value=blocked_user):
+        blk_resp = client.get("/")
+        assert blk_resp.status_code == 302
+        assert "/login" in blk_resp.headers["Location"]
+
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["_csrf_token"] = "tok123"
+        sess["admin_user_id"] = 1
+
+    with patch("auth.query_one", return_value=admin_user), \
+         patch("routes.admin.query_one", return_value={
+             "song_count": 0, "album_count": 0, "artist_count": 0,
+             "genre_count": 0, "active_users": 0, "blocked_users": 0,
+             "playlist_count": 0, "play_count": 0,
+         }), \
+         patch("routes.admin.query_all", return_value=[]):
+        assert client.get("/admin/").status_code == 200
+        cli_resp = client.get("/")
+        assert cli_resp.status_code == 302
+        assert "/login" in cli_resp.headers["Location"]
+
+
+def test_audio_upload_validation(app):
+    with app.app_context():
+        bad_ext = FileStorage(
+            stream=io.BytesIO(b"not audio"),
+            filename="script.exe",
+            content_type="application/x-msdownload",
+        )
+        with pytest.raises(AudioUploadError):
+            save_uploaded_audio(bad_ext)
+
+        bad_mime = FileStorage(
+            stream=io.BytesIO(b"<script>alert(1)</script>"),
+            filename="fake.mp3",
+            content_type="text/html",
+        )
+        with pytest.raises(AudioUploadError):
+            save_uploaded_audio(bad_mime)
+
+        empty = FileStorage(
+            stream=io.BytesIO(b""),
+            filename="empty.mp3",
+            content_type="audio/mpeg",
+        )
+        with pytest.raises(AudioUploadError):
+            save_uploaded_audio(empty)
+
+        good = FileStorage(
+            stream=io.BytesIO(b"ID3\x03\x00\x00\x00\x00\x00\x00sample"),
+            filename="../../Test Song (Demo).mp3",
+            content_type="audio/mpeg",
+        )
+        rel = save_uploaded_audio(good)
+        assert rel.startswith("songs/")
+        assert ".." not in rel
+        assert audio_file_exists(rel)
+        delete_audio_file(rel)
+        assert not audio_file_exists(rel)
+
+
+def test_reorder_two_phase_shift_respects_unique_position():
+    cursor = MagicMock()
+    cursor.fetchall.return_value = [
+        {"song_id": 10, "position": 1},
+        {"song_id": 20, "position": 2},
+        {"song_id": 30, "position": 3},
+    ]
+
+    _reorder_playlist_positions(cursor, 5, [30, 10, 20])
+
+    executed_sqls = [call.args[0] for call in cursor.execute.call_args_list]
+    executed_params = [call.args[1] for call in cursor.execute.call_args_list]
+
+    # Expect: SELECT FOR UPDATE, bulk shift with ORDER BY position DESC, then 3 position updates
+    assert "FOR UPDATE" in executed_sqls[0]
+    assert "ORDER BY position DESC" in executed_sqls[1]
+    shift_offset = executed_params[1][0]
+    assert shift_offset > 3
+    assert executed_params[2] == (1, 5, 30)
+    assert executed_params[3] == (2, 5, 10)
+    assert executed_params[4] == (3, 5, 20)
+
+
+def test_client_missing_audio_returns_404_json(client):
+    active_user = {
+        "user_id": 2,
+        "name": "Asha",
+        "email": "asha@example.com",
+        "role": "USER",
+        "status": "ACTIVE",
+        "created_at": None,
+    }
+    with client.session_transaction() as sess:
+        sess["_csrf_token"] = "tok123"
+        sess["client_user_id"] = 2
+
+    with patch("auth.query_one", return_value=active_user), \
+         patch("routes.client.query_one", return_value={
+             "song_id": 1, "title": "Sunrise", "file_path": "songs/missing_sample.mp3"
+         }):
+        resp = client.get("/songs/1/audio")
+        assert resp.status_code == 404
+        assert "not available" in resp.get_json()["error"].lower()

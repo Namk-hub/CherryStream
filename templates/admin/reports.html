@@ -1,0 +1,160 @@
+{% extends "admin/base.html" %}
+{% block title %}Reports — Admin Studio{% endblock %}
+{% block header_title %}Analytics &amp; Database Reports{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="admin-card p-4 h-100">
+      <h2 class="h5 fw-bold text-cherry mb-3">Most Played Songs</h2>
+      {% if top_songs %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Plays</th>
+                <th>Time Listened</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in top_songs %}
+                <tr>
+                  <td class="fw-semibold">{{ row.title }}</td>
+                  <td>{{ row.plays }}</td>
+                  <td>{{ row.seconds_listened|duration }} ({{ row.seconds_listened }}s)</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No listening history recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="admin-card p-4 h-100">
+      <h2 class="h5 fw-bold text-cherry mb-3">Genres With &ge; 2 Songs</h2>
+      {% if popular_genres %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Genre</th>
+                <th>Song Count</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in popular_genres %}
+                <tr>
+                  <td class="fw-semibold">{{ row.genre_name }}</td>
+                  <td><span class="badge text-bg-danger" style="background-color: #9A0002 !important;">{{ row.song_count }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No genres have 2 or more songs yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="admin-card p-4 h-100">
+      <h2 class="h5 fw-bold text-cherry mb-3">Songs Never Played</h2>
+      {% if never_played %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Album</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in never_played %}
+                <tr>
+                  <td class="fw-semibold">{{ row.title }}</td>
+                  <td>{{ row.album_name }}</td>
+                  <td>{{ row.duration|duration }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Every song in the catalog has been played at least once.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="admin-card p-4 h-100">
+      <h2 class="h5 fw-bold text-cherry mb-3">Songs Longer Than Average</h2>
+      {% if above_avg_songs %}
+        <p class="small text-muted">
+          Catalog average duration: <strong>{{ above_avg_songs[0].avg_duration }}s</strong>
+        </p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in above_avg_songs %}
+                <tr>
+                  <td class="fw-semibold">{{ row.title }}</td>
+                  <td>{{ row.duration|duration }} ({{ row.duration }}s)</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No songs exceed the average duration.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="admin-card p-4">
+      <h2 class="h5 fw-bold text-cherry mb-3">Playlist Summaries (<code>playlist_summary</code> View)</h2>
+      {% if playlist_summaries %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Playlist Name</th>
+                <th>Owner</th>
+                <th>Tracks</th>
+                <th>Total Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ps in playlist_summaries %}
+                <tr>
+                  <td>{{ ps.playlist_id }}</td>
+                  <td class="fw-semibold">{{ ps.playlist_name }}</td>
+                  <td>{{ ps.owner_name }} <small class="text-muted">({{ ps.owner_email }})</small></td>
+                  <td>{{ ps.song_count }}</td>
+                  <td>{{ ps.total_duration|duration }} ({{ ps.total_duration }}s)</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">No playlists exist yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

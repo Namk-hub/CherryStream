@@ -1,0 +1,69 @@
+{% extends "admin/base.html" %}
+{% block title %}Users — Admin Studio{% endblock %}
+{% block header_title %}User Moderation{% endblock %}
+
+{% block content %}
+<div class="admin-card p-3">
+  {% if users %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Playlists</th>
+            <th>Plays</th>
+            <th>Joined</th>
+            <th class="text-end">Moderation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>{{ u.user_id }}</td>
+              <td class="fw-semibold">{{ u.name }}</td>
+              <td>{{ u.email }}</td>
+              <td>
+                <span class="badge {% if u.role == 'ADMIN' %}bg-dark{% else %}text-bg-light border{% endif %}">
+                  {{ u.role }}
+                </span>
+              </td>
+              <td>
+                <span class="badge {% if u.status == 'ACTIVE' %}text-bg-success{% else %}text-bg-danger{% endif %}">
+                  {{ u.status }}
+                </span>
+              </td>
+              <td>{{ u.playlist_count }}</td>
+              <td>{{ u.play_count }}</td>
+              <td class="small text-muted">{{ u.created_at }}</td>
+              <td class="text-end">
+                {% if u.role == 'ADMIN' %}
+                  <span class="text-muted small">Protected</span>
+                {% else %}
+                  <form method="post" action="{{ url_for('admin.toggle_user_status', user_id=u.user_id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if u.status == 'ACTIVE' %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-slash-circle me-1"></i>Block
+                      </button>
+                    {% else %}
+                      <button type="submit" class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-check-circle me-1"></i>Unblock
+                      </button>
+                    {% endif %}
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted text-center py-4 mb-0">No users found.</p>
+  {% endif %}
+</div>
+{% endblock %}

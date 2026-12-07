@@ -1,0 +1,48 @@
+{% extends "client/base.html" %}
+{% block title %}Sign In — CherryStream{% endblock %}
+
+{% block auth_content %}
+<div class="auth-shell">
+  <div class="auth-card p-4 p-md-5">
+    <div class="text-center mb-4">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-cherry mb-3" style="width: 56px; height: 56px;">
+        <i class="bi bi-vinyl-fill fs-3"></i>
+      </div>
+      <h1 class="h3 fw-bold text-cherry mb-1">CherryStream</h1>
+      <p class="text-muted small mb-0">Sign in to stream tracks and manage your playlists</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('client.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label for="email" class="form-label fw-semibold small">Email Address</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ email }}" placeholder="you@example.com" required autofocus>
+      </div>
+      <div class="mb-4">
+        <label for="password" class="form-label fw-semibold small">Password</label>
+        <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn btn-cherry w-100 py-2">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+      </button>
+    </form>
+
+    <hr class="my-4">
+    <p class="text-center small mb-0">
+      New to CherryStream?
+      <a href="{{ url_for('client.register') }}" class="text-cherry fw-semibold text-decoration-none">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "client/base.html" %}
+{% from "client/_song_table.html" import render_song_table %}
+{% block title %}Home — CherryStream{% endblock %}
+
+{% block content %}
+<div class="card card-cream p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="badge badge-cherry mb-2">CherryStream Library</span>
+      <h1 class="h3 fw-bold mb-1">Welcome back, {{ current_client.name }}</h1>
+      <p class="text-muted mb-0">Stream tracks, curate playlists, and explore your listening history.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('client.search') }}" class="btn btn-outline-cherry">
+        <i class="bi bi-search me-1"></i>Search Catalog
+      </a>
+      <a href="{{ url_for('client.playlists') }}" class="btn btn-cherry">
+        <i class="bi bi-plus-circle me-1"></i>New Playlist
+      </a>
+    </div>
+  </div>
+</div>
+
+{% if playlists %}
+  <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 fw-bold text-cherry mb-0">Your Playlists</h2>
+      <a href="{{ url_for('client.playlists') }}" class="small text-cherry text-decoration-none">View all &rarr;</a>
+    </div>
+    <div class="row g-3">
+      {% for pl in playlists %}
+        <div class="col-sm-6 col-xl-3">
+          <a href="{{ url_for('client.playlist_detail', playlist_id=pl.playlist_id) }}" class="text-decoration-none text-reset">
+            <div class="card card-cream p-3 h-100">
+              <div class="fw-bold text-cherry text-truncate">{{ pl.playlist_name }}</div>
+              <div class="small text-muted mt-1">{{ pl.song_count }} track(s) &bull; {{ pl.total_duration|duration }}</div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="card card-cream p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold text-cherry mb-0">All Tracks</h2>
+    <span class="small text-muted">{{ songs|length }} song(s)</span>
+  </div>
+  {{ render_song_table(songs, "No songs are in the catalog yet.") }}
+</div>
+
+{% if recent_history %}
+  <div class="card card-cream p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 fw-bold text-cherry mb-0">Recently Played</h2>
+      <a href="{{ url_for('client.history') }}" class="small text-cherry text-decoration-none">Full history &rarr;</a>
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for item in recent_history %}
+        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0">
+          <div>
+            <span class="fw-semibold">{{ item.title }}</span>
+            <small class="text-muted ms-2">{{ item.album_name }}</small>
+          </div>
+          <small class="text-muted">Listened {{ item.play_duration|duration }} &bull; {{ item.played_at }}</small>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% endblock %}

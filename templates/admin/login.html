@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% block title %}Admin Login — CherryStream Studio{% endblock %}
+
+{% block auth_content %}
+<div class="admin-login-shell">
+  <div class="admin-login-card p-4 p-md-5">
+    <div class="text-center mb-4">
+      <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+           style="width: 56px; height: 56px; background-color: #9A0002; color: #EFE6DE;">
+        <i class="bi bi-shield-lock-fill fs-3"></i>
+      </div>
+      <h1 class="h3 fw-bold text-cherry mb-1">Admin Studio</h1>
+      <p class="text-muted small mb-0">Restricted catalog, user moderation, and audit portal</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('admin.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label for="email" class="form-label fw-semibold small">Administrator Email</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ email }}" placeholder="admin@musicapp.com" required autofocus>
+      </div>
+      <div class="mb-4">
+        <label for="password" class="form-label fw-semibold small">Password</label>
+        <input type="password" class="form-control" id="password" name="password" placeholder="Enter admin password" required>
+      </div>
+      <button type="submit" class="btn btn-admin-cherry w-100 py-2">
+        <i class="bi bi-unlock-fill me-1"></i>Sign In to Admin Studio
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

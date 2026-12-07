@@ -1,0 +1,16 @@
+{% extends "client/base.html" %}
+{% from "client/_song_table.html" import render_song_table %}
+{% block title %}Favourites — CherryStream{% endblock %}
+
+{% block content %}
+<div class="card card-cream p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <span class="badge badge-cherry mb-1">Personal Collection</span>
+      <h1 class="h4 fw-bold text-cherry mb-0">Your Favourites</h1>
+    </div>
+    <span class="small text-muted">{{ songs|length }} track(s)</span>
+  </div>
+  {{ render_song_table(songs, "You haven't favourited any tracks yet.") }}
+</div>
+{% endblock %}

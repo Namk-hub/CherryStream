@@ -1,0 +1,38 @@
+{% extends "client/base.html" %}
+{% from "client/_song_table.html" import render_song_table %}
+{% block title %}Search — CherryStream{% endblock %}
+
+{% block content %}
+<div class="card card-cream p-4 mb-4">
+  <h1 class="h4 fw-bold text-cherry mb-3">Search Catalog</h1>
+  <form method="get" action="{{ url_for('client.search') }}" class="row g-2">
+    <div class="col-md-6">
+      <input type="text" class="form-control" name="q" value="{{ q }}"
+             placeholder="Search by song title, artist, album, or genre...">
+    </div>
+    <div class="col-md-4">
+      <select class="form-select" name="genre_id">
+        <option value="">All Genres</option>
+        {% for genre in genres %}
+          <option value="{{ genre.genre_id }}" {% if selected_genre_id == genre.genre_id %}selected{% endif %}>
+            {{ genre.genre_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-cherry">
+        <i class="bi bi-search me-1"></i>Search
+      </button>
+    </div>
+  </form>
+</div>
+
+<div class="card card-cream p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold text-cherry mb-0">Results</h2>
+    <span class="small text-muted">{{ songs|length }} match(es)</span>
+  </div>
+  {{ render_song_table(songs, "No tracks matched your search.") }}
+</div>
+{% endblock %}
